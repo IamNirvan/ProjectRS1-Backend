@@ -1,0 +1,112 @@
+package com.iamnirvan.project_rs1.service.impl.core;
+
+import com.iamnirvan.project_rs1.data.entity.core.RefreshToken;
+import com.iamnirvan.project_rs1.data.entity.core.User;
+import com.iamnirvan.project_rs1.data.models.dto.request.AuthenticationRequest;
+import com.iamnirvan.project_rs1.data.models.dto.request.RefreshTokenRequest;
+import com.iamnirvan.project_rs1.data.models.dto.response.AuthenticationResponse;
+import com.iamnirvan.project_rs1.service.contracts.core.AuthenticationServiceApi;
+import com.iamnirvan.project_rs1.service.contracts.core.JwtServiceApi;
+import com.iamnirvan.project_rs1.service.contracts.core.RefreshTokenServiceApi;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+@Log4j2
+public class AuthenticationService implements AuthenticationServiceApi {
+    private final AuthenticationManager authenticationManager;
+    private final JwtServiceApi jwtService;
+    private final RefreshTokenServiceApi refreshTokenService;
+
+    /**
+     * Authenticates a user using the email and password and manages the security context.
+     * @param authenticationRequest The request containing email and password.
+     * @return An AuthenticationResponse containing access and refresh tokens along with user details.
+     * */
+    @Override
+    public AuthenticationResponse authenticate(AuthenticationRequest authenticationRequest) {
+        final String email = authenticationRequest.getEmail();
+
+        try {
+            final Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, authenticationRequest.getPassword())
+            );
+
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
+            final UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+            final String username = userDetails.getUsername();
+            final String role = userDetails.getAuthorities().iterator().next().getAuthority();
+
+            final String accessToken = jwtService.generateAccessToken(username, role);
+            final String refreshToken = refreshTokenService.revokeAllAndCreateNewRefreshToken(username).getToken();
+
+            log.debug("User {} authenticated successfully", username);
+            return AuthenticationResponse.builder()
+                    .accessToken(accessToken)
+                    .refreshToken(refreshToken)
+                    .email(username)
+                    .role(role)
+                    .build();
+        } catch (Exception e) {
+            log.error("Authentication failed for user {}: {}", email, e.getMessage());
+            throw new RuntimeException("Authentication failed");
+        }
+    }
+
+    /**
+     * Refreshes the access token using a valid refresh token.
+     * @param refreshTokenRequest The request containing the refresh token.
+     * @return An AuthenticationResponse containing new access and refresh tokens along with user details.
+     * */
+    @Override
+    @Transactional
+    public AuthenticationResponse refreshToken(RefreshTokenRequest refreshTokenRequest) {
+        try {
+            final String token = refreshTokenRequest.getToken();
+            final RefreshToken refreshToken = refreshTokenService.findByToken(token)
+                    .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+
+            refreshTokenService.verifyExpiration(refreshToken);
+
+            final User user = refreshToken.getUser();
+            final String username = user.getUsername();
+            final String role = user.getRole().getName();
+
+            final String newAccessToken = jwtService.generateAccessToken(username, role);
+            final String newRefreshToken = refreshTokenService.revokeAllAndCreateNewRefreshToken(user).getToken();
+
+            log.debug("Successfully refreshed token for user {}", username);
+            return AuthenticationResponse.builder()
+                    .accessToken(newAccessToken)
+                    .refreshToken(newRefreshToken)
+                    .email(username)
+                    .role(role)
+                    .build();
+        } catch (Exception e) {
+            log.error("Failed to refresh token: {}", e.getMessage());
+            throw new RuntimeException("Failed to refresh token");
+        }
+    }
+
+    /**
+     * Logs out a user by revoking the provided refresh token.
+     * @param refreshTokenRequest The request containing the refresh token to be revoked.
+     * */
+    @Override
+    public void logout(RefreshTokenRequest refreshTokenRequest) {
+        SecurityContextHolder.clearContext();
+
+        final String refreshToken = refreshTokenRequest.getToken();
+        refreshTokenService.revokeToken(refreshToken);
+        log.debug("Refresh token {} has been revoked", refreshToken);
+    }
+}
