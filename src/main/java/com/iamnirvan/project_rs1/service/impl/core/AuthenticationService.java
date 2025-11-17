@@ -2,9 +2,10 @@ package com.iamnirvan.project_rs1.service.impl.core;
 
 import com.iamnirvan.project_rs1.data.entity.core.RefreshToken;
 import com.iamnirvan.project_rs1.data.entity.core.User;
-import com.iamnirvan.project_rs1.data.models.dto.request.AuthenticationRequest;
-import com.iamnirvan.project_rs1.data.models.dto.request.RefreshTokenRequest;
-import com.iamnirvan.project_rs1.data.models.dto.response.AuthenticationResponse;
+import com.iamnirvan.project_rs1.data.models.dto.request.core.AuthenticationRequest;
+import com.iamnirvan.project_rs1.data.models.dto.request.core.RefreshTokenRequest;
+import com.iamnirvan.project_rs1.data.models.dto.response.core.AuthenticationResponse;
+import com.iamnirvan.project_rs1.repository.core.RefreshTokenRepository;
 import com.iamnirvan.project_rs1.service.contracts.core.AuthenticationServiceApi;
 import com.iamnirvan.project_rs1.service.contracts.core.JwtServiceApi;
 import com.iamnirvan.project_rs1.service.contracts.core.RefreshTokenServiceApi;
@@ -25,12 +26,15 @@ public class AuthenticationService implements AuthenticationServiceApi {
     private final AuthenticationManager authenticationManager;
     private final JwtServiceApi jwtService;
     private final RefreshTokenServiceApi refreshTokenService;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     /**
      * Authenticates a user using the email and password and manages the security context.
+     *
      * @param authenticationRequest The request containing email and password.
      * @return An AuthenticationResponse containing access and refresh tokens along with user details.
-     * */
+     *
+     */
     @Override
     public AuthenticationResponse authenticate(AuthenticationRequest authenticationRequest) {
         final String email = authenticationRequest.getEmail();
@@ -64,15 +68,17 @@ public class AuthenticationService implements AuthenticationServiceApi {
 
     /**
      * Refreshes the access token using a valid refresh token.
+     *
      * @param refreshTokenRequest The request containing the refresh token.
      * @return An AuthenticationResponse containing new access and refresh tokens along with user details.
-     * */
+     *
+     */
     @Override
     @Transactional
     public AuthenticationResponse refreshToken(RefreshTokenRequest refreshTokenRequest) {
         try {
             final String token = refreshTokenRequest.getToken();
-            final RefreshToken refreshToken = refreshTokenService.findByToken(token)
+            final RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
                     .orElseThrow(() -> new RuntimeException("Refresh token not found"));
 
             refreshTokenService.verifyExpiration(refreshToken);
@@ -99,14 +105,19 @@ public class AuthenticationService implements AuthenticationServiceApi {
 
     /**
      * Logs out a user by revoking the provided refresh token.
+     *
      * @param refreshTokenRequest The request containing the refresh token to be revoked.
-     * */
+     *
+     */
+    @Transactional
     @Override
     public void logout(RefreshTokenRequest refreshTokenRequest) {
-        SecurityContextHolder.clearContext();
+        if (refreshTokenRepository.findByToken(refreshTokenRequest.getToken()).isEmpty()) {
+            log.debug("Refresh token not found during logout: {}", refreshTokenRequest.getToken());
+            throw new RuntimeException("Refresh token not found");
+        }
 
-        final String refreshToken = refreshTokenRequest.getToken();
-        refreshTokenService.revokeToken(refreshToken);
-        log.debug("Refresh token {} has been revoked", refreshToken);
+        SecurityContextHolder.clearContext();
+        refreshTokenService.revokeToken(refreshTokenRequest.getToken());
     }
 }

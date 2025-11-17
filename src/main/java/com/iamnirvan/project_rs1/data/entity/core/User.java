@@ -15,9 +15,9 @@ import java.util.List;
 @Table(name = "users", indexes = {
         @Index(name = "idx_user_email", columnList = "email")
 })
-@SequenceGenerator(name="user_sequence", sequenceName = "user_sequence")
+@SequenceGenerator(name = "user_sequence", sequenceName = "user_sequence")
 @Getter
-@Builder
+@Setter
 @SuperBuilder()
 @ToString(callSuper = true)
 @AllArgsConstructor
@@ -34,7 +34,7 @@ public class User extends BasicAuditing implements UserDetails {
     private String email;
     @Column(nullable = false)
     private String password;
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "role_id", nullable = false)
     @ToString.Exclude
     private Role role;

@@ -1,8 +1,8 @@
 package com.iamnirvan.project_rs1.controller.core;
 
-import com.iamnirvan.project_rs1.data.models.dto.request.AuthenticationRequest;
-import com.iamnirvan.project_rs1.data.models.dto.request.RefreshTokenRequest;
-import com.iamnirvan.project_rs1.data.models.dto.response.AuthenticationResponse;
+import com.iamnirvan.project_rs1.data.models.dto.request.core.AuthenticationRequest;
+import com.iamnirvan.project_rs1.data.models.dto.request.core.RefreshTokenRequest;
+import com.iamnirvan.project_rs1.data.models.dto.response.core.AuthenticationResponse;
 import com.iamnirvan.project_rs1.service.impl.core.AuthenticationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
