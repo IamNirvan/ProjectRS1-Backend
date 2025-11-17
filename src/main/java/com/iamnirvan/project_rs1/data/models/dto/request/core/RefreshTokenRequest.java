@@ -1,4 +1,4 @@
-package com.iamnirvan.project_rs1.data.models.dto.request;
+package com.iamnirvan.project_rs1.data.models.dto.request.core;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

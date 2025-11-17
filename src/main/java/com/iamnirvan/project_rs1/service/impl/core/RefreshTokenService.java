@@ -40,11 +40,6 @@ public class RefreshTokenService implements RefreshTokenServiceApi {
     }
 
     @Override
-    public Optional<RefreshToken> findByToken(String token) {
-        return refreshTokenRepository.findByToken(token);
-    }
-
-    @Override
     public void verifyExpiration(RefreshToken token) {
         if (token.getExpiration().compareTo(Instant.now()) < 0) {
             log.debug("Refresh token expired: {}", token.getToken());

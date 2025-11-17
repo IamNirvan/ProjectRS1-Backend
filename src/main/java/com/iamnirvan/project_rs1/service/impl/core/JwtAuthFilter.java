@@ -30,7 +30,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         final String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            log.debug("Authorization header not found. Skipping this security filter.");
             filterChain.doFilter(request, response);
             return;
         }
