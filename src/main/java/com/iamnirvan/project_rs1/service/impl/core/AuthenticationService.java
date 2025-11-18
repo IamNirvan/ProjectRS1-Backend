@@ -5,6 +5,9 @@ import com.iamnirvan.project_rs1.data.entity.core.User;
 import com.iamnirvan.project_rs1.data.models.dto.request.core.AuthenticationRequest;
 import com.iamnirvan.project_rs1.data.models.dto.request.core.RefreshTokenRequest;
 import com.iamnirvan.project_rs1.data.models.dto.response.core.AuthenticationResponse;
+import com.iamnirvan.project_rs1.exception.AuthenticationFailedException;
+import com.iamnirvan.project_rs1.exception.ResourceNotFoundException;
+import com.iamnirvan.project_rs1.exception.TokenExpiredException;
 import com.iamnirvan.project_rs1.repository.core.RefreshTokenRepository;
 import com.iamnirvan.project_rs1.service.contracts.core.AuthenticationServiceApi;
 import com.iamnirvan.project_rs1.service.contracts.core.JwtServiceApi;
@@ -62,7 +65,7 @@ public class AuthenticationService implements AuthenticationServiceApi {
                     .build();
         } catch (Exception e) {
             log.error("Authentication failed for user {}: {}", email, e.getMessage());
-            throw new RuntimeException("Authentication failed");
+            throw new AuthenticationFailedException("Invalid email or password", e);
         }
     }
 
@@ -79,7 +82,7 @@ public class AuthenticationService implements AuthenticationServiceApi {
         try {
             final String token = refreshTokenRequest.getToken();
             final RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
-                    .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Refresh token not found"));
 
             refreshTokenService.verifyExpiration(refreshToken);
 
@@ -97,9 +100,11 @@ public class AuthenticationService implements AuthenticationServiceApi {
                     .email(username)
                     .role(role)
                     .build();
+        } catch (ResourceNotFoundException | TokenExpiredException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Failed to refresh token: {}", e.getMessage());
-            throw new RuntimeException("Failed to refresh token");
+            throw new AuthenticationFailedException("Failed to refresh token. Please login again.", e);
         }
     }
 
@@ -114,7 +119,7 @@ public class AuthenticationService implements AuthenticationServiceApi {
     public void logout(RefreshTokenRequest refreshTokenRequest) {
         if (refreshTokenRepository.findByToken(refreshTokenRequest.getToken()).isEmpty()) {
             log.debug("Refresh token not found during logout: {}", refreshTokenRequest.getToken());
-            throw new RuntimeException("Refresh token not found");
+            throw new ResourceNotFoundException("Refresh token not found");
         }
 
         SecurityContextHolder.clearContext();

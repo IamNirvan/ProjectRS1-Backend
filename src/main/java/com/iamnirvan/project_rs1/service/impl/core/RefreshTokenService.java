@@ -2,6 +2,8 @@ package com.iamnirvan.project_rs1.service.impl.core;
 
 import com.iamnirvan.project_rs1.data.entity.core.RefreshToken;
 import com.iamnirvan.project_rs1.data.entity.core.User;
+import com.iamnirvan.project_rs1.exception.ResourceNotFoundException;
+import com.iamnirvan.project_rs1.exception.TokenExpiredException;
 import com.iamnirvan.project_rs1.repository.core.RefreshTokenRepository;
 import com.iamnirvan.project_rs1.repository.core.UserRepository;
 import com.iamnirvan.project_rs1.service.contracts.core.JwtServiceApi;
@@ -29,7 +31,7 @@ public class RefreshTokenService implements RefreshTokenServiceApi {
     @Transactional
     public RefreshToken revokeAllAndCreateNewRefreshToken(String username) {
         User user = userRepository.findUserByEmail(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User", String.format("email %s", username)));
 
         return doRevokeAllAndCreateNewRefreshToken(user);
     }
@@ -44,7 +46,7 @@ public class RefreshTokenService implements RefreshTokenServiceApi {
         if (token.getExpiration().compareTo(Instant.now()) < 0) {
             log.debug("Refresh token expired: {}", token.getToken());
             refreshTokenRepository.delete(token);
-            throw new RuntimeException("Refresh token expired");
+            throw new TokenExpiredException("Refresh token has expired. Please login again.");
         }
     }
 

@@ -9,6 +9,8 @@ import com.iamnirvan.project_rs1.data.models.dto.request.core.UpdateUserRequest;
 import com.iamnirvan.project_rs1.data.models.dto.response.core.CreateUserResponse;
 import com.iamnirvan.project_rs1.data.models.dto.response.core.GetUserResponse;
 import com.iamnirvan.project_rs1.data.models.dto.response.core.UpdateUserResponse;
+import com.iamnirvan.project_rs1.exception.ResourceAlreadyExistsException;
+import com.iamnirvan.project_rs1.exception.ResourceNotFoundException;
 import com.iamnirvan.project_rs1.repository.core.RoleRepository;
 import com.iamnirvan.project_rs1.repository.core.TenantRepository;
 import com.iamnirvan.project_rs1.repository.core.UserRepository;
@@ -44,21 +46,22 @@ public class UserService implements UserDetailsService, UserServiceApi {
 
     /**
      * Creates a new user under a tenant
+     *
      * @param request The request object containing user details
      * @return The created user response object
-     * */
+     */
     @Override
     public CreateUserResponse createUser(@NotNull CreateUserRequest request) {
         final Tenant tenant = tenantRepository.findById(request.getTenantId()).orElseThrow(
-                () -> new RuntimeException(String.format("tenant with id %d not found", request.getTenantId()))
+                () -> new ResourceNotFoundException("Tenant", String.format("id %d", request.getTenantId()))
         );
 
         final Role role = roleRepository.findById(request.getRoleId()).orElseThrow(
-                () -> new RuntimeException(String.format("role with id %d not found", request.getRoleId()))
+                () -> new ResourceNotFoundException("Role", String.format("id %d", request.getRoleId()))
         );
 
         userRepository.findUserByEmail(request.getEmail()).ifPresent(user -> {
-            throw new RuntimeException(String.format("user with email %s already exists", request.getEmail()));
+            throw new ResourceAlreadyExistsException("User", String.format("email %s", request.getEmail()));
         });
 
         final User user = User.builder()
@@ -79,19 +82,20 @@ public class UserService implements UserDetailsService, UserServiceApi {
 
     /**
      * Updates a user's details
-     * @param userId The ID of the user to update
+     *
+     * @param userId  The ID of the user to update
      * @param request The request object containing updated user details
      * @return The updated user response object
-     * */
+     */
     @Override
     public UpdateUserResponse updateUser(@NotNull Long userId, @NotNull UpdateUserRequest request) {
         final User user = userRepository.findById(userId).orElseThrow(
-                () -> new RuntimeException(String.format("user with id %d not found", userId))
+                () -> new ResourceNotFoundException("User", String.format("id %d", userId))
         );
 
         if (request.getEmail() != null) {
             userRepository.findUserByEmailAndIdNot(request.getEmail(), user.getId()).ifPresent(u -> {
-                throw new RuntimeException(String.format("user with email %s already exists", request.getEmail()));
+                throw new ResourceAlreadyExistsException("User", String.format("email %s", request.getEmail()));
             });
 
             user.setEmail(request.getEmail());
@@ -103,7 +107,7 @@ public class UserService implements UserDetailsService, UserServiceApi {
 
         if (request.getRoleId() != null) {
             final Role role = roleRepository.findById(request.getRoleId()).orElseThrow(
-                    () -> new RuntimeException(String.format("role with id %d not found", request.getRoleId()))
+                    () -> new ResourceNotFoundException("Role", String.format("id %d", request.getRoleId()))
             );
             user.setRole(role);
         }
@@ -120,7 +124,8 @@ public class UserService implements UserDetailsService, UserServiceApi {
 
     /**
      * Fetches all the users according to the specified filter and pagination constraints
-     * @param filter The request containing the filter properties
+     *
+     * @param filter   The request containing the filter properties
      * @param pageable The object containing pagination information
      * @return A list of users
      */
@@ -140,12 +145,13 @@ public class UserService implements UserDetailsService, UserServiceApi {
 
     /**
      * Delete a user by ID
+     *
      * @param userId The ID of the user to delete
-     * */
+     */
     @Override
     public void deleteUser(@NotNull Long userId) {
         final User user = userRepository.findById(userId).orElseThrow(
-                () -> new RuntimeException(String.format("user with id %d not found", userId))
+                () -> new ResourceNotFoundException("User", String.format("id %d", userId))
         );
 
         userRepository.delete(user);
