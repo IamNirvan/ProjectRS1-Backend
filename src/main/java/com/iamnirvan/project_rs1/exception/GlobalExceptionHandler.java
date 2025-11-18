@@ -28,22 +28,6 @@ public class GlobalExceptionHandler {
     /**
      * Handles all custom BaseException subclasses
      */
-    @ExceptionHandler(BaseException.class)
-    public ResponseEntity<ErrorResponse> handleBaseException(BaseException ex, HttpServletRequest request) {
-        log.error("BaseException: {} - {}", ex.getErrorCode(), ex.getMessage(), ex);
-
-        final ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(Instant.now())
-                .status(ex.getHttpStatus().value())
-                .error(ex.getHttpStatus().getReasonPhrase())
-                .errorCode(ex.getErrorCode())
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.status(ex.getHttpStatus()).body(errorResponse);
-    }
-
     /**
      * Handles ResourceNotFoundException (404)
      */
