@@ -26,9 +26,6 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     /**
-     * Handles all custom BaseException subclasses
-     */
-    /**
      * Handles ResourceNotFoundException (404)
      */
     @ExceptionHandler(ResourceNotFoundException.class)
